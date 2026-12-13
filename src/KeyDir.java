@@ -1,5 +1,6 @@
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -38,51 +39,16 @@ public class KeyDir {
                     System.out.println("Excluded Deprecated Record: " + "| Key: " + key + " | isActive: " + isActive + " | Offset: " + offset);
                 }
             }
-        } catch (Exception e) {
-            if (e.getClass().equals(NoSuchFileException.class)) {
-
-                System.out.println("File doesn't exist");
-            } else {
-                //Improve exception handling
-                e.printStackTrace();
-            }
+        } catch (RuntimeException | IOException e) {
+            throw new RuntimeException(e);
         }
-
-
     }
 
-    public static void put(String key1, Record record1) {
-        //Write a record and put into Map
-        try(DataOutputStream out = new DataOutputStream(
-                Files.newOutputStream(DataFile.getDataFile(),
-                        StandardOpenOption.CREATE,
-                        StandardOpenOption.WRITE,
-                        StandardOpenOption.APPEND)
-        )) {
-            byte[] key = record1.getKey().getBytes(StandardCharsets.UTF_8);
-            byte[] value = record1.getValue().getBytes(StandardCharsets.UTF_8);
-            boolean isActive = record1.getIsActive();
-            long offset = record1.getOffset();
-
-            out.writeInt(key.length);
-            out.write(key);
-
-            out.writeInt(value.length);
-            out.write(value);
-
-            out.writeBoolean(isActive);
-            out.writeLong(offset);
-
-            keyDir.put(record1.getKey(), new Record(record1.getKey(), record1.getValue(), record1.getIsActive(), record1.getOffset()));
-            System.out.println("Written Record: " + "| Key: " + record1.getKey() + " | isActive: " + record1.getIsActive() + " | Offset: " + record1.getOffset());
-        } catch (Exception e) {
-            if (e.getClass().equals(NoSuchFileException.class)) {
-                System.out.println("File doesn't exist");
-            } else {
-                //Improve exception handling
-                e.printStackTrace();
-            }
-        }
+    public static void put(String key1, Record record) {
+            //Write a record and put into Map
+            DataFile.writeRecord(record, record.getIsActive());
+            keyDir.put(record.getKey(), new Record(record.getKey(), record.getValue(), record.getIsActive(), record.getOffset()));
+            System.out.println("Written Record: " + "| Key: " + record.getKey() + " | isActive: " + record.getIsActive() + " | Offset: " + record.getOffset());
     }
 
     public static Record get(String key) {
@@ -90,38 +56,15 @@ public class KeyDir {
     }
 
     public static void delete(String key1) {
-        Record record = keyDir.get(key1);
-        try(DataOutputStream out = new DataOutputStream(
-                Files.newOutputStream(DataFile.getDataFile(),
-                        StandardOpenOption.CREATE,
-                        StandardOpenOption.WRITE,
-                        StandardOpenOption.APPEND
-                )
-        )) {
-            keyDir.remove(key1);
-            byte[] key = record.getKey().getBytes(StandardCharsets.UTF_8);
-            byte[] value = record.getValue().getBytes(StandardCharsets.UTF_8);
-            //set isActive to false to indicate deleted key
-            boolean isActive = false;
-            long offset = out.size();
-
-            out.writeInt(key.length);
-            out.write(key);
-
-            out.writeInt(value.length);
-            out.write(value);
-
-            out.writeBoolean(isActive);
-            out.writeLong(offset);
-            System.out.println("Deleted Record: " + "| Key: " + key1);
-        } catch (Exception e) {
-            if (e.getClass().equals(NoSuchFileException.class)) {
-                System.out.println("File doesn't exist");
+            Record record = keyDir.get(key1);
+            if(record != null) {
+                keyDir.remove(key1);
+                //Write Record with false to indicate its deprecated/deleted
+                DataFile.writeRecord(record, false);
+                System.out.println("Deleted Record: " + "| Key: " + key1);
             } else {
-                //Improve exception handling
-                e.printStackTrace();
+                System.out.println("Record Does Not Exist Key: "  + key1);
             }
-        }
     }
 
     public static long getLen() {

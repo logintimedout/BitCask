@@ -23,5 +23,7 @@ public class Main {
 
         Record testRecord = new Record(result, "world", true, Files.size(dataFile));
         KeyDir.put(testRecord.getKey(), testRecord);
+        KeyDir.delete("estfdnoalt");
+        System.out.println("Key: " + KeyDir.get("untprteqsp").getKey() + " Value: " + KeyDir.get("untprteqsp").getValue());
     }
 }
