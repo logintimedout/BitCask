@@ -1,3 +1,5 @@
+package net.logintimedout;
+
 public class Record {
     private final String key;
     private final String value;

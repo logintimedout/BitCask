@@ -1,3 +1,5 @@
+package net.logintimedout;
+
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -50,7 +52,7 @@ public class DataFile {
     }
 
     //Manual Write Does not Append to Map
-    public static void writeRecord(Record record, boolean isActive) {
+    public static void writeRecord(Record record) {
         try (DataOutputStream out = new DataOutputStream(
                 Files.newOutputStream(DataFile.getDataFile(),
                         StandardOpenOption.CREATE,
@@ -67,7 +69,7 @@ public class DataFile {
             out.writeInt(value.length);
             out.write(value);
 
-            out.writeBoolean(isActive);
+            out.writeBoolean(record.getIsActive());
             out.writeLong(offset);
 
         } catch (IOException e) {
