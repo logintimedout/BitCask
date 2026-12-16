@@ -19,13 +19,14 @@ public class DataFile {
     public static void setDataFile(Path datafile) throws IOException {
         if (Files.notExists(datafile)) {
             Files.createFile(datafile);
-            System.out.println("Created data file");
+            ConsoleUI.printSuccess("Storage", "Created data file " + ConsoleUI.stringVal(datafile.toString()));
         }
 
         dataFile = datafile;
     }
 
     //Manual Read
+    //Unused (For Now)
     public static Record readRecord() {
         try (DataInputStream in = new DataInputStream(
                 Files.newInputStream(dataFile)
