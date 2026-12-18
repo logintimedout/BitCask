@@ -1,4 +1,6 @@
 # BitCask Key Value Storage Database (AP CSP Project)
+<img width="439" height="134" alt="image" src="https://github.com/user-attachments/assets/1c6bdc03-ea76-4bce-a9d0-7c3fc2523f90" />
+On my personal machine I got up to 3633 Records/s which is quite decent
 
 A lightweight, log-structured key-value storage engine written in Java, inspired by the [Bitcask storage model](https://riak.com/assets/bitcask-intro.pdf).
 
