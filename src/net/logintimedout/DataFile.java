@@ -77,4 +77,10 @@ public class DataFile {
             throw new RuntimeException(e);
         }
     }
+
+    public static long getFileSize() throws IOException {
+        return Files.size(DataFile.getDataFile());
+    }
+
+
 }
