@@ -103,6 +103,8 @@ public final class ConsoleUI {
         printHelpLine("len", "Count active records");
         printHelpLine("match <key> <val>", "Find a record matching key and value");
         printHelpLine("help", "Show this help message");
+        printHelpLine("filesize", "Gets filesize in current bytes");
+        printHelpLine("benchmark", "Gets records per second, by deleting and rewriting per n times");
         printHelpLine("exit", "Close the database and exit");
     }
 
