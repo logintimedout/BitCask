@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 
 public class KeyDir {
@@ -103,18 +105,22 @@ public class KeyDir {
         }
     }
 
-    public static void put(Record record) throws IOException {
+    public static void put(Record record, boolean printOutput) throws IOException {
             //Write a record and put into Map
             Record dummyRecord = KeyDir.get(record.getKey());
             if(dummyRecord == null) {
                 DataFile.writeRecord(record);
                 keyDir.put(record.getKey(), new Record(record.getKey(), record.getValue(), record.getIsActive(), record.getOffset()));
-                ConsoleUI.printAck("inserted", record.getKey(), record.getOffset());
+                if(printOutput) {
+                    ConsoleUI.printAck("inserted", record.getKey(), record.getOffset());
+                }
             } else {
                 KeyDir.delete(record.getKey(), false);
                 DataFile.writeRecord(record);
                 keyDir.put(record.getKey(), new Record(record.getKey(), record.getValue(), record.getIsActive(), record.getOffset()));
-                ConsoleUI.printAck("replaced", record.getKey(), record.getOffset());
+                if(printOutput) {
+                    ConsoleUI.printAck("replaced", record.getKey(), record.getOffset());
+                }
             }
     }
 
@@ -155,24 +161,69 @@ public class KeyDir {
         }
     }
 
-    public static void rebuild() throws IOException {
+    //TODO Offset does not get recalculated until restart(since it only gets it from the current memory)
+    public static void compact() throws IOException {
         Path dataFile = DataFile.getDataFile();
-        //Deletes current Database(ALl records are now getting according to whats stored in memory)
-        //(hopefully improve this for safe rebuild)
-        Files.deleteIfExists(DataFile.getDataFile());
+        long currentFileSize = Files.size(dataFile);
 
         ConsoleUI.printWarn("Compaction", "Rebuilding database, please wait...");
-        for(Record record : keyDir.values()) {
-            DataFile.setDataFile(dataFile);
-            record = new Record(record.getKey(), record.getValue(), record.getIsActive(), Files.size(dataFile));
-            DataFile.writeRecord(record);
-            ConsoleUI.printInfo("Compaction", "Loaded " + ConsoleUI.stringVal(record.getKey()) + " (offset=" + ConsoleUI.numberVal(record.getOffset()) + ")");
-        }
-        ConsoleUI.printSuccess("Compaction", "Finished rebuilding database.");
-    }
+        if(!keyDir.isEmpty()) {
+            //Deletes current Database(All records are now getting according to whats stored in memory)
+            //(hopefully improve this for safe rebuild)
+            Files.deleteIfExists(DataFile.getDataFile());
+            for (Record record : keyDir.values()) {
+                DataFile.setDataFile(dataFile);
+                record = new Record(record.getKey(), record.getValue(), record.getIsActive(), Files.size(dataFile));
+                DataFile.writeRecord(record);
+                ConsoleUI.printInfo("Compaction", "Loaded " + ConsoleUI.stringVal(record.getKey()) + " (offset=" + ConsoleUI.numberVal(record.getOffset()) + ")");
+            }
+            long newFileSize = Files.size(dataFile);
+            long differenceFileSize = currentFileSize - newFileSize;
 
+            ConsoleUI.printSuccess("Compaction", "Finished rebuilding database. Saved " + differenceFileSize + " bytes");
+        } else {
+            ConsoleUI.printSuccess("Compaction", "Finished rebuilding database. (EMPTY)");
+        }
+
+
+    }
 
     public static long getLen() {
         return keyDir.size();
     }
+
+
+    //amountofRecords to delete and write
+    public static void benchmark(int amountOfRecords) throws IOException {
+
+        //prevent division by zero
+        if (amountOfRecords <= 0) {
+            throw new IllegalArgumentException("Amount of records must be greater than zero");
+        }
+        //Start Instance to measure how long it takes to execute
+        Instant start = Instant.now();
+
+        Record arbitaryRecord = new Record("1312312bench12312233", "bench", true, DataFile.getFileSize());
+        for(int i = 0; i < amountOfRecords; i++) {
+            KeyDir.put(arbitaryRecord, false);
+            KeyDir.delete(arbitaryRecord.getKey(), false);
+        }
+
+        Instant end = Instant.now();
+
+        //Manual Compaction
+        KeyDir.compact();
+
+        long elapsed = Duration.between(start, end).toMillis();
+
+        System.out.println("========== BITCASK BENCHMARK ==========");
+        System.out.println("Iterations: " + amountOfRecords);
+        System.out.println("Records Written: " + (amountOfRecords * 2));
+        System.out.println("Total Time: " + elapsed + " ms");
+        System.out.println("Records Per Second: " +
+                (long) ((amountOfRecords * 2.0) /
+                        (Duration.between(start, end).toNanos() / 1_000_000_000.0)) + "/s");
+
+    }
+
 }
