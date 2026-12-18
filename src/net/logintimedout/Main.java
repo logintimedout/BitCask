@@ -27,23 +27,27 @@ public class Main {
         KeyDir session = new KeyDir(dbName, 1000, true);
         KeyDir.loadMap();
         ConsoleUI.printConnected(dataFile);
-        //Loading scheduler
+        //Loading scheduler to spawn threads
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
-        //Running worker in the background for a specific time interval to load SnapShot and to rebuild database
-        scheduler.scheduleAtFixedRate(() -> {
-            isHalted = true;
+        //Starting worker in the background for a specific time interval to load SnapShot and to rebuild database
+        //on the condition AutoCompact is true for the KeyDir object
+            scheduler.scheduleAtFixedRate(() -> {
+                if (session.getAutoCompact()) {
+                    isHalted = true;
 
-            try {
-                System.out.println();
-                KeyDir.rebuild();
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
+                    try {
+                        System.out.println();
+                        KeyDir.compact();
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    }
 
-            ConsoleUI.printPrompt(dbName);
-            isHalted = false;
-        }, 30, 30, TimeUnit.SECONDS);
+                    ConsoleUI.printPrompt(dbName);
+                    isHalted = false;
+                }
+            }, 30, 30, TimeUnit.SECONDS);
+
 
         //REPL
         while (true) {
@@ -54,7 +58,7 @@ public class Main {
             if (input.isEmpty()) continue;
 
 
-            //Even blocks exit command to prevent data corruption
+            //Even blocks exit command to prevent data corruption(also cause Im lazy)
             if (isHalted) {
                 ConsoleUI.printWarn("Halted", "Database is halted. Commands are disabled.");
                 continue;
@@ -68,6 +72,19 @@ public class Main {
                 ConsoleUI.printInfo("BitCask", "Closing database...");
                 break;
 
+            } else if(command.equalsIgnoreCase("benchmark")) {
+                if(shellArgs.length < 2) {
+                    ConsoleUI.printUsage("benchmark <amountOfRecords>");
+                    continue;
+                }
+
+                //Turn off AutoCompact so it doesn't interfere with benchmark
+                session.setAutoCompact(false);
+                int amountOfRecords = Integer.parseInt(shellArgs[1]);
+
+                KeyDir.benchmark(amountOfRecords);
+                //Turn it back on after
+                session.setAutoCompact(true);
             } else if (command.equalsIgnoreCase("get")) {
 
                 if (shellArgs.length < 2) {
@@ -90,11 +107,11 @@ public class Main {
                 String value = shellArgs[2];
 
                 boolean isActive = true;
-                long offset = Files.size(dataFile);
+                long offset = DataFile.getFileSize();
 
                 Record record = new Record(key, value, isActive, offset);
 
-                KeyDir.put(record);
+                KeyDir.put(record, true);
 
             } else if (command.equalsIgnoreCase("delete")) {
 
@@ -111,10 +128,17 @@ public class Main {
 
                 KeyDir.readAll();
 
+            } else if(command.equalsIgnoreCase("filesize")) {
+                
+                System.out.println(DataFile.getFileSize() + " bytes");
+
             } else if (command.equalsIgnoreCase("len")) {
 
                 ConsoleUI.printCount(KeyDir.getLen());
 
+            } else if(command.equalsIgnoreCase("compact")){
+                //manual compaction
+                KeyDir.compact();
             } else if (command.equalsIgnoreCase("match")) {
 
                 if (shellArgs.length < 3) {
@@ -124,7 +148,11 @@ public class Main {
 
                 Record target = new Record(shellArgs[1], shellArgs[2]);
                 Record found = session.findMatchingRecord(target);
-                ConsoleUI.printRecord(found);
+                if(found == null) {
+                    ConsoleUI.printError("Error: Key/Value does not match an existing record");
+                } else {
+                    ConsoleUI.printRecord(found);
+                }
 
             } else if (command.equalsIgnoreCase("help")) {
 
